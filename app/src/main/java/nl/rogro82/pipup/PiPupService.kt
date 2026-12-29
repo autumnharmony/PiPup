@@ -7,6 +7,8 @@ import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
 import android.media.RingtoneManager
 import android.net.Uri
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -26,6 +28,8 @@ class PiPupService : Service(), WebServer.Handler {
     private var mOverlay: FrameLayout? = null
     private var mPopup: PopupView? = null
     private lateinit var mWebServer: WebServer
+    private var mNsdManager: NsdManager? = null
+    private var mNsdRegistration: NsdManager.RegistrationListener? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -54,12 +58,62 @@ class PiPupService : Service(), WebServer.Handler {
         }
 
         Log.d(LOG_TAG, "WebServer started")
+
+        registerNsdService()
     }
 
     override fun onDestroy() {
         super.onDestroy()
 
+        unregisterNsdService()
         mWebServer.stop()
+    }
+
+    /**
+     * Advertises the webserver on the local network (mDNS / DNS-SD as "_pipup._tcp")
+     * so client apps can find the TV without the user typing its IP address.
+     */
+    private fun registerNsdService() {
+        try {
+            val nsd = getSystemService(Context.NSD_SERVICE) as NsdManager
+            val info = NsdServiceInfo().apply {
+                serviceName = "PiPup"
+                serviceType = NSD_SERVICE_TYPE
+                port = SERVER_PORT
+            }
+            val listener = object : NsdManager.RegistrationListener {
+                override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
+                    Log.d(LOG_TAG, "NSD service registered: ${serviceInfo.serviceName}")
+                }
+
+                override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                    Log.w(LOG_TAG, "NSD registration failed: $errorCode")
+                }
+
+                override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
+                    Log.d(LOG_TAG, "NSD service unregistered")
+                }
+
+                override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                    Log.w(LOG_TAG, "NSD unregistration failed: $errorCode")
+                }
+            }
+            nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+            mNsdManager = nsd
+            mNsdRegistration = listener
+        } catch (ex: Exception) {
+            Log.w(LOG_TAG, "Failed to register NSD service", ex)
+        }
+    }
+
+    private fun unregisterNsdService() {
+        val listener = mNsdRegistration ?: return
+        try {
+            mNsdManager?.unregisterService(listener)
+        } catch (ex: IllegalArgumentException) {
+            Log.w(LOG_TAG, "NSD service was not registered", ex)
+        }
+        mNsdRegistration = null
     }
 
     override fun onBind(intent: Intent): IBinder {
@@ -323,6 +377,7 @@ class PiPupService : Service(), WebServer.Handler {
     companion object {
         const val LOG_TAG = "PiPupService"
         const val SERVER_PORT = 7979
+        const val NSD_SERVICE_TYPE = "_pipup._tcp."
         const val ONGOING_NOTIFICATION_ID = 123
         const val MULTIPART_FORM_DATA = "multipart/form-data"
         const val APPLICATION_JSON = "application/json"

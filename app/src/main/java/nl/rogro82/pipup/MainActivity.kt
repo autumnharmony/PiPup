@@ -59,4 +59,8 @@ class MainActivity : Activity() {
             startService(serviceIntent)
         }
     }
+
+    fun showSettings(view: View) {
+        startActivity(Intent(this, Settings::class.java))
+    }
 }

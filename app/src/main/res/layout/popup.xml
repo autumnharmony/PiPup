@@ -2,20 +2,35 @@
 <merge xmlns:android="http://schemas.android.com/apk/res/android">
 
     <FrameLayout
+            android:id="@+id/popup_frame"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" android:id="@+id/popup_frame"
-            android:paddingBottom="3dp"
-            android:paddingTop="3dp">
-    </FrameLayout>
-    <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:id="@+id/popup_title"
-            android:textSize="30sp"
-            android:textStyle="bold"/>
-    <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:id="@+id/popup_message" android:textSize="24sp"
-    />
+            android:layout_height="match_parent"
+            android:paddingTop="3dp"
+            android:paddingBottom="3dp"></FrameLayout>
+
+    <LinearLayout android:orientation="horizontal" android:layout_width="wrap_content" android:layout_height="wrap_content">
+        <ImageView
+                android:layout_width="32dp"
+                android:layout_height="32dp" android:id="@+id/app_icon"/>
+
+        <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+            <TextView
+                    android:id="@+id/popup_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="30sp"
+                    android:textStyle="bold" />
+
+            <TextView
+                    android:id="@+id/popup_message"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="24sp" />
+        </LinearLayout>
+
+    </LinearLayout>
 </merge>

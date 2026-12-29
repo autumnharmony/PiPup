@@ -1,5 +1,6 @@
 package nl.rogro82.pipup
 
+import android.graphics.Bitmap
 import com.fasterxml.jackson.annotation.JsonSubTypes
 import com.fasterxml.jackson.annotation.JsonTypeInfo
 
@@ -13,7 +14,8 @@ data class PopupProps(
     val message: String? = null,
     val messageSize: Float = DEFAULT_MESSAGE_SIZE,
     val messageColor: String = DEFAULT_MESSAGE_COLOR,
-    val media: Media? = null
+    val media: Media? = null,
+    val appIcon: Media.Bitmap? = null
 ) {
     @JsonTypeInfo(
         use = JsonTypeInfo.Id.NAME,

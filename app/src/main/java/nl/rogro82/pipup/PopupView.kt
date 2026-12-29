@@ -4,23 +4,23 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.net.Uri
-import android.util.Log
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
 import android.widget.*
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.engine.DiskCacheStrategy
+import java.lang.Exception
 
 // TODO: convert dimensions from px to dp
 
 @SuppressLint("ViewConstructor")
 sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(context) {
 
+    var appIcon: ImageView? = null;
     open fun create() {
-        inflate(context, R.layout.popup,this)
+        inflate(context, R.layout.popup, this)
 
         layoutParams = LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -30,17 +30,24 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             minimumWidth = 240
         }
 
-        setPadding(20,20,20,20)
+        setPadding(20, 20, 20, 20)
 
         val title = findViewById<TextView>(R.id.popup_title)
         val message = findViewById<TextView>(R.id.popup_message)
         val frame = findViewById<FrameLayout>(R.id.popup_frame)
+        appIcon = findViewById(R.id.app_icon)
 
-        if(popup.media == null) {
+        if (popup.media == null) {
             removeView(frame)
         }
 
-        if(popup.title.isNullOrEmpty()) {
+        if (popup.appIcon == null) {
+            removeView(appIcon);
+        } else {
+            appIcon?.run { setImageBitmap(popup.appIcon.image) };
+        }
+
+        if (popup.title.isNullOrEmpty()) {
             removeView(title)
         } else {
             title.text = popup.title
@@ -48,7 +55,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             title.setTextColor(Color.parseColor(popup.titleColor))
         }
 
-        if(popup.message.isNullOrEmpty()) {
+        if (popup.message.isNullOrEmpty()) {
             removeView(message)
         } else {
             message.text = popup.message
@@ -56,19 +63,32 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             message.setTextColor(Color.parseColor(popup.messageColor))
         }
 
-        setBackgroundColor(Color.parseColor(popup.backgroundColor))
+        try {
+            val parseColor = Color.parseColor(popup.backgroundColor)
+            setBackgroundColor(parseColor);
+        } catch (ex: Exception) {
+
+        }
     }
 
-    open fun destroy() {}
+    open fun destroy() {
+        appIcon?.setImageBitmap(null);
+        popup.appIcon?.image?.recycle()
+    }
 
     private class Default(context: Context, popup: PopupProps) : PopupView(context, popup) {
-        init { create() }
+        init {
+            create()
+        }
     }
 
-    private class Video(context: Context, popup: PopupProps, val media: PopupProps.Media.Video): PopupView(context, popup) {
+    private class Video(context: Context, popup: PopupProps, val media: PopupProps.Media.Video) :
+        PopupView(context, popup) {
         private lateinit var mVideoView: VideoView
 
-        init { create() }
+        init {
+            create()
+        }
 
         override fun create() {
             super.create()
@@ -84,7 +104,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
                         // resize video and show popup view
 
-                        layoutParams = FrameLayout.LayoutParams(media.width, WindowManager.LayoutParams.WRAP_CONTENT).apply {
+                        layoutParams = FrameLayout.LayoutParams(
+                            media.width,
+                            WindowManager.LayoutParams.WRAP_CONTENT
+                        ).apply {
                             gravity = Gravity.CENTER
                         }
 
@@ -100,15 +123,19 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
 
         override fun destroy() {
             try {
-                if(mVideoView.isPlaying) {
+                if (mVideoView.isPlaying) {
                     mVideoView.stopPlayback()
                 }
-            } catch(e: Throwable) {}
+            } catch (e: Throwable) {
+            }
         }
     }
 
-    private class Image(context: Context, popup: PopupProps, val media: PopupProps.Media.Image): PopupView(context, popup) {
-        init { create() }
+    private class Image(context: Context, popup: PopupProps, val media: PopupProps.Media.Image) :
+        PopupView(context, popup) {
+        init {
+            create()
+        }
 
         override fun create() {
             super.create()
@@ -119,9 +146,10 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                 val imageView = ImageView(context)
 
                 val layoutParams =
-                    FrameLayout.LayoutParams(media.width, WindowManager.LayoutParams.WRAP_CONTENT).apply {
-                        gravity = Gravity.CENTER
-                    }
+                    FrameLayout.LayoutParams(media.width, WindowManager.LayoutParams.WRAP_CONTENT)
+                        .apply {
+                            gravity = Gravity.CENTER
+                        }
 
                 frame.addView(imageView, layoutParams)
 
@@ -131,16 +159,19 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                     .skipMemoryCache(true)
                     .into(imageView)
 
-            } catch(e: Throwable) {
+            } catch (e: Throwable) {
                 removeView(frame)
             }
         }
     }
 
-    private class Bitmap(context: Context, popup: PopupProps, val media: PopupProps.Media.Bitmap): PopupView(context, popup) {
+    private class Bitmap(context: Context, popup: PopupProps, val media: PopupProps.Media.Bitmap) :
+        PopupView(context, popup) {
         var mImageView: ImageView? = null
 
-        init { create() }
+        init {
+            create()
+        }
 
         override fun create() {
             super.create()
@@ -150,7 +181,8 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
                 setImageBitmap(media.image)
             }
 
-            val scaledHeight = ((media.width.toFloat() / media.image.width) * media.image.height).toInt()
+            val scaledHeight =
+                ((media.width.toFloat() / media.image.width) * media.image.height).toInt()
             val layoutParams =
                 FrameLayout.LayoutParams(media.width, scaledHeight).apply {
                     gravity = Gravity.CENTER
@@ -163,12 +195,17 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
             try {
                 mImageView?.setImageDrawable(null)
                 media.image.recycle()
-            } catch(e: Throwable) {}
+
+            } catch (e: Throwable) {
+            }
         }
     }
 
-    private class Web(context: Context, popup: PopupProps, val media: PopupProps.Media.Web): PopupView(context, popup) {
-        init { create() }
+    private class Web(context: Context, popup: PopupProps, val media: PopupProps.Media.Web) :
+        PopupView(context, popup) {
+        init {
+            create()
+        }
 
         override fun create() {
             super.create()
@@ -196,8 +233,7 @@ sealed class PopupView(context: Context, val popup: PopupProps) : LinearLayout(c
     companion object {
         const val LOG_TAG = "PopupView"
 
-        fun build(context: Context, popup: PopupProps): PopupView
-        {
+        fun build(context: Context, popup: PopupProps): PopupView {
             return when (popup.media) {
                 is PopupProps.Media.Web -> Web(context, popup, popup.media)
                 is PopupProps.Media.Video -> Video(context, popup, popup.media)

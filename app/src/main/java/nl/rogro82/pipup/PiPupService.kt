@@ -5,13 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.PixelFormat
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.support.v4.app.NotificationCompat
 import android.util.Log
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -33,7 +34,8 @@ class PiPupService : Service(), WebServer.Handler {
 
         val pendingIntent = PendingIntent.getActivity(
             this, 0,
-            Intent(this, MainActivity::class.java), 0
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE
         )
 
         val mBuilder = NotificationCompat.Builder(this, "service_channel")
@@ -144,11 +146,11 @@ class PiPupService : Service(), WebServer.Handler {
                 it.addView(mPopup, FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ). apply {
+                ).apply {
 
                     // position the popup
 
-                    gravity = when(popup.position) {
+                    gravity = when (popup.position) {
                         PopupProps.Position.TopRight -> Gravity.TOP or Gravity.END
                         PopupProps.Position.TopLeft -> Gravity.TOP or Gravity.START
                         PopupProps.Position.BottomRight -> Gravity.BOTTOM or Gravity.END
@@ -157,6 +159,17 @@ class PiPupService : Service(), WebServer.Handler {
                     }
                 })
             }
+
+            try {
+                val notification: Uri =
+                    RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                val r =
+                    RingtoneManager.getRingtone(applicationContext, notification)
+                r.play()
+            } catch (e: java.lang.Exception) {
+                e.printStackTrace()
+            }
+
 
             // schedule removal
 
@@ -171,10 +184,10 @@ class PiPupService : Service(), WebServer.Handler {
 
     override fun handleHttpRequest(session: NanoHTTPD.IHTTPSession?): NanoHTTPD.Response {
         return session?.let {
-            when(session.method) {
+            when (session.method) {
                 NanoHTTPD.Method.POST -> {
 
-                    when(session.uri) {
+                    when (session.uri) {
                         "/cancel" -> {
                             mHandler.post {
                                 removePopup(true)
@@ -183,13 +196,15 @@ class PiPupService : Service(), WebServer.Handler {
                         }
                         "/notify" -> {
                             try {
-                                val contentType = session.headers["content-type"] ?: APPLICATION_JSON
+                                val contentType =
+                                    session.headers["content-type"] ?: APPLICATION_JSON
                                 val popup = when {
                                     contentType.startsWith(APPLICATION_JSON) -> {
 
                                         // try to handle it as json
 
-                                        val contentLength = session.headers["content-length"]?.toInt() ?: 0
+                                        val contentLength =
+                                            session.headers["content-length"]?.toInt() ?: 0
                                         val content = ByteArray(contentLength)
 
                                         session.inputStream.read(content, 0, contentLength)
@@ -205,12 +220,15 @@ class PiPupService : Service(), WebServer.Handler {
 
                                         // flatten parameters
 
-                                        val params = session.parameters.mapValues { it.value.firstOrNull() }
+                                        val params =
+                                            session.parameters.mapValues { it.value.firstOrNull() }
 
                                         val duration = params["duration"]?.toIntOrNull()
                                             ?: PopupProps.DEFAULT_DURATION
 
-                                        val position = PopupProps.Position.values()[params["position"]?.toIntOrNull() ?: 0]
+                                        val position =
+                                            PopupProps.Position.values()[params["position"]?.toIntOrNull()
+                                                ?: 0]
 
                                         val backgroundColor = params["backgroundColor"]
                                             ?: PopupProps.DEFAULT_BACKGROUND_COLOR
@@ -231,13 +249,33 @@ class PiPupService : Service(), WebServer.Handler {
                                         val messageColor = params["messageColor"]
                                             ?: PopupProps.DEFAULT_TITLE_COLOR
 
-                                        val media = when(val image = files["image"]) {
+                                        val media = when (val image = files["image"]) {
                                             is String -> {
                                                 File(image).absoluteFile.let {
-                                                    val bitmap = BitmapFactory.decodeStream(it.inputStream())
-                                                    val imageWidth = params["imageWidth"]?.toIntOrNull() ?: PopupProps.DEFAULT_MEDIA_WIDTH
+                                                    val bitmap =
+                                                        BitmapFactory.decodeStream(it.inputStream())
+                                                    val imageWidth =
+                                                        params["imageWidth"]?.toIntOrNull()
+                                                            ?: PopupProps.DEFAULT_MEDIA_WIDTH
 
-                                                    PopupProps.Media.Bitmap(image = bitmap, width = imageWidth)
+                                                    PopupProps.Media.Bitmap(
+                                                        image = bitmap,
+                                                        width = imageWidth
+                                                    )
+                                                }
+                                            }
+                                            else -> null
+                                        }
+
+                                        val appIcon = when (val image = files["appIcon"]) {
+                                            is String -> {
+                                                File(image).absoluteFile.let {
+                                                    val bitmap =
+                                                        BitmapFactory.decodeStream(it.inputStream())
+                                                    PopupProps.Media.Bitmap(
+                                                        image = bitmap,
+                                                        width = 32
+                                                    )
                                                 }
                                             }
                                             else -> null
@@ -246,14 +284,15 @@ class PiPupService : Service(), WebServer.Handler {
                                         PopupProps(
                                             duration = duration,
                                             position = position,
-                                            backgroundColor =  backgroundColor,
+                                            backgroundColor = backgroundColor,
                                             title = title,
                                             titleSize = titleSize,
                                             titleColor = titleColor,
                                             message = message,
                                             messageSize = messageSize,
                                             messageColor = messageColor,
-                                            media = media
+                                            media = media,
+                                            appIcon = appIcon
                                         )
                                     }
                                     else -> throw Exception("invalid content-type")
@@ -269,7 +308,7 @@ class PiPupService : Service(), WebServer.Handler {
 
 
                             } catch (ex: Throwable) {
-                                Log.e(LOG_TAG, ex.message)
+                                Log.e(LOG_TAG, ex.message ?: ex.toString())
                                 InvalidRequest(ex.message)
                             }
                         }
@@ -288,7 +327,13 @@ class PiPupService : Service(), WebServer.Handler {
         const val MULTIPART_FORM_DATA = "multipart/form-data"
         const val APPLICATION_JSON = "application/json"
 
-        fun OK(message: String? = null): NanoHTTPD.Response = newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", message)
-        fun InvalidRequest(message: String? = null): NanoHTTPD.Response = newFixedLengthResponse(NanoHTTPD.Response.Status.BAD_REQUEST, "text/plain", "invalid request: $message")
+        fun OK(message: String? = null): NanoHTTPD.Response =
+            newFixedLengthResponse(NanoHTTPD.Response.Status.OK, "text/plain", message)
+
+        fun InvalidRequest(message: String? = null): NanoHTTPD.Response = newFixedLengthResponse(
+            NanoHTTPD.Response.Status.BAD_REQUEST,
+            "text/plain",
+            "invalid request: $message"
+        )
     }
 }
